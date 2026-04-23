@@ -1,0 +1,19 @@
+acme_dbt:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: oauth
+      project: velum-acme-demo
+      dataset: acme_warehouse
+      threads: 4
+      timeout_seconds: 300
+      location: US
+    dev:
+      type: bigquery
+      method: oauth
+      project: velum-acme-demo
+      dataset: acme_dev
+      threads: 4
+      timeout_seconds: 300
+      location: US

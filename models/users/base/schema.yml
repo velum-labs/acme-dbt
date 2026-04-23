@@ -1,0 +1,31 @@
+version: 2
+models:
+  - name: users
+    description: "Core user profile with KYC status, risk scoring, and account summary"
+    columns:
+      - name: id
+        description: "Unique user identifier (UUID)"
+        tests: [not_null, unique]
+      - name: email
+        description: "User's primary email address (PII)"
+        tests: [not_null, unique]
+      - name: phone
+        description: "User's phone number (PII)"
+      - name: full_name
+        description: "User's legal full name (PII)"
+      - name: date_of_birth
+        description: "User's date of birth (PII)"
+      - name: ssn_hash
+        description: "SHA-256 hash of user's Social Security Number (PII - critical)"
+      - name: country_code
+        description: "ISO 3166-1 alpha-2 country code"
+      - name: status
+        description: "Account status: active, suspended, closed"
+      - name: kyc_status
+        description: "KYC verification status: approved, pending, rejected, expired"
+      - name: kyc_risk_score
+        description: "KYC provider risk score (0.0-1.0, higher = riskier)"
+      - name: user_segment
+        description: "Derived segment: active, onboarding, blocked, dormant, inactive"
+      - name: open_account_count
+        description: "Number of currently open financial accounts"
