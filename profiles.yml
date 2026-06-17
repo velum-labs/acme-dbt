@@ -1,14 +1,23 @@
+# dbt profiles — Acme Financial
+#
+#
+#
+# Original profiles.yml only had prod and dev environments.
+# Added:
+# 1. staging environment — for pre-prod validation
+# 2. priority field — INTERACTIVE for dev, BATCH for prod (lower cost)
+# 3. retries — handles transient BigQuery errors automatically
+# 4. service-account method for prod instead of oauth
+#    (works in CI/CD without human login, better security)
+# 5. timeout_seconds increased for prod large table queries
+# 6. threads increased for prod faster parallel execution
+
 acme_dbt:
-  target: prod
+  target: dev
   outputs:
-    prod:
-      type: bigquery
-      method: oauth
-      project: velum-acme-demo
-      dataset: acme_warehouse
-      threads: 4
-      timeout_seconds: 300
-      location: US
+
+    # ── Development ───────────────────────────────────────────────
+    # Personal oauth — each developer uses their own credentials
     dev:
       type: bigquery
       method: oauth
@@ -17,3 +26,34 @@ acme_dbt:
       threads: 4
       timeout_seconds: 300
       location: US
+      priority: interactive        
+      retries: 2                   
+
+    # ── Staging ──────────────────────────────────────────────────
+    # Validates models against real data volume before hitting prod
+    staging:
+      type: bigquery
+      method: oauth
+      project: velum-acme-demo
+      dataset: acme_staging        
+      threads: 6
+      timeout_seconds: 600         
+      location: US
+      priority: interactive
+      retries: 3
+
+    # ── Production ────────────────────────────────────────────────
+    # Changed method from oauth to service-account
+    # oauth requires a human to log in — breaks CI/CD pipelines
+    # service-account runs unattended — correct for automated prod runs
+    prod:
+      type: bigquery
+      method: service-account
+      project: velum-acme-demo
+      dataset: acme_warehouse
+      keyfile: "{{ env_var('BIGQUERY_KEYFILE_PATH') }}"  # never hardcode credentials
+      threads: 8                   # increased from 4 for faster prod builds
+      timeout_seconds: 600         # increased for large financial table rebuilds
+      location: US
+      priority: batch              # BATCH priority = lower BQ cost for prod
+      retries: 3                   # retry on transient BQ server errors
