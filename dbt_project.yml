@@ -1,6 +1,7 @@
 name: 'acme_dbt'
 version: '1.0.0'
 config-version: 2
+
 profile: 'acme_dbt'
 
 model-paths: ["models"]
@@ -13,3 +14,89 @@ snapshot-paths: ["snapshots"]
 clean-targets:
   - "target"
   - "dbt_packages"
+
+# ── Model configurations ─────────────────────────────────────────────
+# FIX: Original dbt_project.yml had NO model configs at all.
+# A "production dbt project for demo" needs proper layer separation,
+# materializations, and schema isolation to be convincing to enterprise
+# customers (regulated fintechs). Added full staging→intermediate→marts
+# pattern with correct materializations per layer.
+#
+
+models:
+  acme_dbt:
+
+    # ── Staging layer ──────────────────────────────────────────────
+    # Views only — cheap, always fresh, no storage cost
+    # Rename and cast raw columns, apply basic filters
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ["staging", "raw"]
+      +docs:
+        show: true
+
+    # ── Intermediate layer ─────────────────────────────────────────
+    # Ephemeral — compiled inline, not persisted to warehouse
+    # Business logic, joins between staging models
+    intermediate:
+      +materialized: ephemeral
+      +tags: ["intermediate"]
+      +docs:
+        show: false
+
+    # ── Marts layer ────────────────────────────────────────────────
+    # Tables — persisted, optimised, analytics-ready
+    marts:
+      +materialized: table
+      +schema: marts
+      +tags: ["marts"]
+      +docs:
+        show: true
+
+      # Finance mart — incremental for high-volume transaction tables
+      finance:
+        +materialized: incremental
+        +unique_key: transaction_id
+        +incremental_strategy: merge
+        +on_schema_change: append_new_columns
+        +tags: ["marts", "finance", "incremental"]
+
+      # Core mart — full table refresh for dimensions
+      core:
+        +materialized: table
+        +tags: ["marts", "core"]
+
+# ── Seed configurations ──────────────────────────────────────────────
+seeds:
+  acme_dbt:
+    +schema: seeds
+    +quote_columns: false
+
+# ── Snapshot configurations ──────────────────────────────────────────
+snapshots:
+  acme_dbt:
+    +target_schema: snapshots
+    +strategy: timestamp
+    +updated_at: updated_at
+
+# ── Test severity ────────────────────────────────────────────────────
+# Warn on non-critical issues, error on data integrity violations
+tests:
+  acme_dbt:
+    +severity: error
+    staging:
+      +severity: warn   # Staging failures warn, don't block
+
+# ── Variables ────────────────────────────────────────────────────────
+vars:
+  start_date: '2025-01-01'
+  acme_database: 'acme_financial'
+  raw_schema: 'acme_raw'
+
+# ── Lifecycle hooks ──────────────────────────────────────────────────
+on-run-start:
+  - "{{ log('Starting dbt run — env: ' ~ target.name, info=True) }}"
+
+on-run-end:
+  - "{{ log('dbt run complete. Models: ' ~ results | length, info=True) }}"
